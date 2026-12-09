@@ -1280,6 +1280,126 @@
       margin-top: 16px;
     }
 
+    /* Quick Scantron Grader Modal */
+    .scantron-dialog {
+      max-width: 720px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .scantron-body {
+      overflow-y: auto;
+      padding: 16px 20px;
+    }
+    .scantron-meta-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.7fr 0.7fr 1.2fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 680px) {
+      .scantron-meta-grid { grid-template-columns: 1fr 1fr; }
+    }
+    .scantron-meta-grid label {
+      display: block;
+      font-size: 0.73rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .scantron-preview {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface-2);
+      border: 1px solid var(--gold-border);
+      margin: 10px 0 12px;
+      font-size: 0.84rem;
+    }
+    .scantron-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 640px) {
+      .scantron-grid { grid-template-columns: 1fr; }
+    }
+    .scantron-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .scantron-row.active-q {
+      border-color: var(--sky-border);
+      box-shadow: 0 0 0 1px var(--sky-dim);
+    }
+    .scantron-qnum {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.8rem;
+      min-width: 30px;
+      color: var(--text-secondary);
+    }
+    .scantron-bubbles {
+      display: flex;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+    .bubble-btn {
+      min-width: 28px;
+      height: 26px;
+      padding: 0 6px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .bubble-btn:hover { border-color: var(--gold-border); color: var(--text-primary); }
+    .bubble-btn.selected {
+      background: var(--gold-dim);
+      border-color: var(--gold);
+      color: var(--gold-bright);
+    }
+    .bubble-btn.blank-btn.selected {
+      background: var(--amber-dim);
+      border-color: var(--amber-border);
+      color: var(--amber);
+    }
+    .final-inputs-3 {
+      display: grid;
+      grid-template-columns: 1fr 0.85fr 0.95fr 0.9fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 520px) {
+      .final-inputs-3 { grid-template-columns: 1fr 1fr; }
+    }
+    .final-inputs-3 label {
+      display: block;
+      font-size: 0.71rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      white-space: nowrap;
+    }
+
     .katex-display { margin: 0.35em 0 !important; overflow-x: auto; overflow-y: hidden; }
   </style>
 </head>
@@ -1611,14 +1731,15 @@
         <div class="section-toolbar">
           <div>
             <h2>MA 261 Practice Finals #1–#4 Score &amp; Error Audit Tracker</h2>
-            <p>Log your timed 25-question past final scores and tag every missed problem so your re-drills target real weaknesses.</p>
+            <p>Log your timed Purdue past final scores (custom question count, 200-pt scaled) and tag every missed or blank problem so your re-drills target real weaknesses.</p>
           </div>
+          <button id="openScantronBtn" class="btn btn-gold" type="button">📝 Open Scantron Grader</button>
         </div>
 
         <div class="kpi-grid">
           <div class="kpi-card"><span>Exams Logged</span><strong id="kpiLogged">0 / 4</strong></div>
           <div class="kpi-card"><span>Average Score</span><strong id="kpiAvg">--%</strong></div>
-          <div class="kpi-card"><span>Best Score</span><strong id="kpiBest">-- / 25</strong></div>
+          <div class="kpi-card"><span>Best Score</span><strong id="kpiBest">-- / 20</strong></div>
           <div class="kpi-card"><span>Top Error Category</span><strong id="kpiTopError" style="font-size:1.05rem;">None yet</strong></div>
         </div>
 
@@ -1876,6 +1997,64 @@
     </div>
   </div>
 
+  <!-- Quick Scantron Grader Modal -->
+  <div id="scantronModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="scantronModalTitle">
+    <div class="modal-dialog scantron-dialog">
+      <div class="modal-header">
+        <h2 id="scantronModalTitle">📝 Quick Scantron Grader (Finals #1–#4)</h2>
+        <button id="scantronCloseXBtn" class="btn btn-sm" type="button" aria-label="Close Scantron Grader">✕</button>
+      </div>
+      <div class="scantron-body">
+        <div class="scantron-meta-grid">
+          <div>
+            <label for="scantronExamSel">Practice Final</label>
+            <select id="scantronExamSel" class="form-select">
+              <option value="2" selected>Practice Final #2</option>
+              <option value="3">Practice Final #3</option>
+              <option value="4">Practice Final #4 (Speed Run)</option>
+              <option value="1">Practice Final #1</option>
+            </select>
+          </div>
+          <div>
+            <label for="scantronTotalQ"># Questions</label>
+            <input id="scantronTotalQ" class="form-input" type="number" min="1" max="50" step="1" value="20" />
+          </div>
+          <div>
+            <label for="scantronMinutes">Time (min)</label>
+            <input id="scantronMinutes" class="form-input" type="number" min="1" max="240" step="1" value="120" />
+          </div>
+          <div>
+            <label for="scantronTerm">Exam Term / Form</label>
+            <input id="scantronTerm" class="form-input" type="text" placeholder="e.g., Spring 2024 (V01)" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+            <label for="scantronKeyInput" style="font-size:0.73rem; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted);">Answer Key (Paste letters A–E in any format)</label>
+            <span id="scantronKeyStatus" class="badge badge-gold">0 / 20 key loaded</span>
+          </div>
+          <input id="scantronKeyInput" class="form-input" type="text" placeholder="e.g., A B C D E A B C D E A B C D E A B C D E" style="font-family:var(--font-mono);" />
+        </div>
+
+        <div class="scantron-preview">
+          <div id="scantronScoreSummary"><strong>Live Score:</strong> Enter answer key to preview score</div>
+          <div style="font-size:0.76rem; color:var(--text-muted);">Keys: <code>A–E</code> bubble &amp; next • <code>X</code> blank &amp; next • <code>Backspace</code> prev</div>
+        </div>
+
+        <div id="scantronGrid" class="scantron-grid"></div>
+
+        <div id="scantronError" class="modal-error"></div>
+
+        <div class="modal-footer">
+          <button id="scantronClearBtn" class="btn" type="button" style="margin-right:auto;">↺ Reset Bubbles</button>
+          <button id="scantronCloseBtn" class="btn" type="button">Cancel</button>
+          <button id="scantronSaveBtn" class="btn btn-gold" type="button">Save Score &amp; Log Blanks/Misses to Audit Log</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -2003,10 +2182,12 @@
           blocks: [
             {
               id: "d3-b1",
-              title: "Double Integrals, Reversing Order & Polar",
-              minutes: 60,
-              instructions: "Drill sketching 2D regions, reversing $dx\\,dy \\leftrightarrow dy\\,dx$, and converting circular/annular regions to $r\\,dr\\,d\\theta$.",
+              title: "Targeted Patch: Open-Surface Flux (Q5) & Green's Area (Q15)",
+              minutes: 45,
+              instructions: "<strong>F24 Diagnostic Patch:</strong> Distinguish surface flux $\\iint_S \\mathbf{F}\\cdot d\\mathbf{S}$ vs. curl flux $\\iint_S (\\nabla\\times\\mathbf{F})\\cdot d\\mathbf{S}$ (capping open surfaces at $z=0$ for Divergence, Q5 fix) and drill Green's Area shortcut $\\oint_C (x\\,dy - y\\,dx) = 2\\cdot\\text{Area}(D)$ without FOILing circles (Q15 fix), plus quick polar/order-reversal review.",
               videos: [
+                { label: "Lec 15.6_9: Surface, Flux, Divergence & Stokes'", url: "https://www.youtube.com/watch?v=sQ0BJ3H-cZ8" },
+                { label: "Lec 15.5: Green's Theorem", url: "https://www.youtube.com/watch?v=OnyCk62hEL4" },
                 { label: "Lec 14.2: Double/Iterated Integrals", url: "https://www.youtube.com/watch?v=HxRG_phgGUw" },
                 { label: "Lec 14.3: Double Integrals over Polar Regions", url: "https://www.youtube.com/watch?v=HA41kYxVYnw" }
               ]
@@ -2024,7 +2205,7 @@
             {
               id: "d3-b3",
               title: "Jacobians & Change of Variables",
-              minutes: 45,
+              minutes: 60,
               instructions: "Drill computing $\\left|\\frac{\\partial(x,y)}{\\partial(u,v)}\\right|$ and transforming tilted parallelogram or elliptical regions.",
               videos: [
                 { label: "Lec 14.8: Change of Variables & Jacobian", url: "https://www.youtube.com/watch?v=VVPu5fWssPg" }
@@ -2043,7 +2224,7 @@
               id: "d4-b1",
               title: "Limits, Partials, Tangent Planes & Linear Approx",
               minutes: 60,
-              instructions: "Drill Two-Path Limit tests ($y = mx$, $y = mx^2$), tangent plane equations, and linear approximations $L(x,y)$.",
+              instructions: "Drill Two-Path Limit tests ($y = mx$, $y = mx^2$), tangent plane equations, and linear approximations $L(x,y)$. <strong>Q6 Fix:</strong> Drill 5 tangent plane problems all the way to standard form $Ax + By + Cz + D = 0$.",
               videos: [
                 { label: "Lec 13.1: Domains & Level Curves", url: "https://www.youtube.com/watch?v=nIJQPX5kxp4" },
                 { label: "Lec 13.2: Multivariable Limits", url: "https://www.youtube.com/watch?v=MFF4mvyhAyA" },
@@ -2056,7 +2237,7 @@
               id: "d4-b2",
               title: "Chain Rule, Gradients & Directional Derivatives",
               minutes: 60,
-              instructions: "Drill tree-diagram chain rules, $D_{\\mathbf{u}}f = \\nabla f \\cdot \\mathbf{u}$ (always normalize $\\mathbf{u}$!), and steepest ascent/descent.",
+              instructions: "Drill tree-diagram chain rules, $D_{\\mathbf{u}}f = \\nabla f \\cdot \\mathbf{u}$ (always normalize $\\mathbf{u}$!), and steepest ascent/descent. <strong>Q17 Fix:</strong> Drill $\\nabla f = c\\mathbf{u}$ with $c > 0$ same-direction check and unit-vector normalization.",
               videos: [
                 { label: "Lec 13.5: Multivariable Chain Rule", url: "https://www.youtube.com/watch?v=tXryaM-mTpY" },
                 { label: "Lec 13.6: Directional Derivatives & Gradients", url: "https://www.youtube.com/watch?v=tDPp5uWSIiU" }
@@ -2109,7 +2290,7 @@
               id: "d6-b1",
               title: "3D Vectors, Projections, Lines & Planes",
               minutes: 60,
-              instructions: "Drill cross-product triangle areas ($\\frac{1}{2}\\|\\mathbf{u}\\times\\mathbf{v}\\|$), scalar/vector projections, converting symmetric lines to parametric form, and line/plane intersections.",
+              instructions: "Drill cross-product triangle areas ($\\frac{1}{2}\\|\\mathbf{u}\\times\\mathbf{v}\\|$), scalar/vector projections, converting symmetric lines to parametric form, and line/plane intersections. <strong>Q12 Fix:</strong> Two-plane intersections ($\\mathbf{v} = \\mathbf{n}_1 \\times \\mathbf{n}_2$ + setting $z = 0$).",
               videos: [
                 { label: "Lec 11.2: 3D Vectors", url: "https://www.youtube.com/watch?v=ZAv3bF2GznI" },
                 { label: "Lec 11.3: Dot Product", url: "https://www.youtube.com/watch?v=TKlGMRghcDs" },
@@ -2121,7 +2302,7 @@
               id: "d6-b2",
               title: "Quadric Surfaces & Curve Parametrizations",
               minutes: 60,
-              instructions: "Drill completing the square to classify quadrics, sketching traces, and parametrizing intersections of two surfaces.",
+              instructions: "Drill completing the square to classify quadrics, sketching traces, and parametrizing intersections of two surfaces. <strong>Q14 Fix:</strong> Complete the square on linear terms before counting minus signs.",
               videos: [
                 { label: "Lec 11.6: Cylinders & Quadric Surfaces", url: "https://www.youtube.com/watch?v=aBlKxFsoMZw" },
                 { label: "Lec 12.1: Vector Functions", url: "https://www.youtube.com/watch?v=YThPIdcwr78" },
@@ -2673,13 +2854,88 @@
         theoremBlur: false,
         revealedCards: {},
         finals: {
-          "1": { score: "", minutes: "", note: "" },
-          "2": { score: "", minutes: "", note: "" },
-          "3": { score: "", minutes: "", note: "" },
-          "4": { score: "", minutes: "", note: "" }
+          "1": { score: "12", totalQ: "20", attempted: "14", minutes: "120", note: "Fall 2024 (V01) — 12/14 attempted (85.7%), 6 blank recipes" },
+          "2": { score: "", totalQ: "20", attempted: "", minutes: "", note: "" },
+          "3": { score: "", totalQ: "20", attempted: "", minutes: "", note: "" },
+          "4": { score: "", totalQ: "20", attempted: "", minutes: "", note: "" }
         },
         errors: []
       };
+
+      const SEED_F24_ERRORS = [
+        {
+          id: "f24-seed-q5",
+          exam: "Practice Final #1",
+          problem: "Q5 — Flux Across Top Hemisphere (Blank)",
+          category: "Theorem Selection",
+          note: "Set up curl instead of flux. Since div(F) = 0, cap the bottom disk at z = 0 with downward normal n = <0,0,-1> and use Divergence Theorem -> Flux = 2*pi.",
+          resolved: false,
+          createdAt: 1796784000001
+        },
+        {
+          id: "f24-seed-q6",
+          exam: "Practice Final #1",
+          problem: "Q6 — Tangent Plane to z = (x^2+y^2)^3 (Blank)",
+          category: "Formula Recall",
+          note: "Don't stop at partials! Evaluate z0 = 125, zx = 150, zy = -300 at (1,-2) and plug into z - z0 = zx(x - x0) + zy(y - y0) -> 150x - 300y - z - 625 = 0.",
+          resolved: false,
+          createdAt: 1796784000002
+        },
+        {
+          id: "f24-seed-q12",
+          exam: "Practice Final #1",
+          problem: "Q12 — Intersection Line of Two Planes (Blank)",
+          category: "Formula Recall",
+          note: "Find direction vector v = n1 x n2 = <1, -2, 1>, then set z = 0 in both plane equations to get point (3/5, 1/5, 0).",
+          resolved: false,
+          createdAt: 1796784000003
+        },
+        {
+          id: "f24-seed-q14",
+          exam: "Practice Final #1",
+          problem: "Q14 — Quadric Surface Classification (Blank)",
+          category: "Formula Recall",
+          note: "Complete the square first: -(x-3)^2 + (y-5)^2 - (z-4)^2 = 1. Two negative squared terms with +1 on RHS = Hyperboloid of Two Sheets.",
+          resolved: false,
+          createdAt: 1796784000004
+        },
+        {
+          id: "f24-seed-q15",
+          exam: "Practice Final #1",
+          problem: "Q15 — Green's Theorem Area Shortcut (Blank)",
+          category: "Formula Recall",
+          note: "Never FOIL (x - 1/2)^2 + (y - 1/3)^2 = 3; it is already a circle with R^2 = 3. Green's Theorem gives int(x dy - y dx) = 2 * Area(D) = 2(3*pi) = 6*pi.",
+          resolved: false,
+          createdAt: 1796784000005
+        },
+        {
+          id: "f24-seed-q17",
+          exam: "Practice Final #1",
+          problem: "Q17 — Direction of Greatest Increase (Blank)",
+          category: "Orientation / Sign Error",
+          note: "Set grad(f) = c<1,1> -> y = +/- x, then verify c > 0 (same direction, not opposite): only y = x gives grad(f) = 3x^2<1,1> with c > 0.",
+          resolved: false,
+          createdAt: 1796784000006
+        },
+        {
+          id: "f24-seed-q18",
+          exam: "Practice Final #1",
+          problem: "Q18 — Polar Integral of e^(-x^2-y^2) (Missed: A vs D)",
+          category: "Orientation / Sign Error",
+          note: "Dropped minus sign in u = -r^2, du = -2r dr. Sanity check: e^(-x^2-y^2) > 0, so answer MUST be positive -> pi(1 - e^(-16)).",
+          resolved: false,
+          createdAt: 1796784000007
+        },
+        {
+          id: "f24-seed-q19",
+          exam: "Practice Final #1",
+          problem: "Q19 — Arc Length of Space Curve (Missed: E vs D)",
+          category: "Algebra / Trig Slip",
+          note: "Speed ||r'(t)|| = 2 simplified cleanly; integrate over full bounds [pi/4, 3pi/4] -> 2*(pi/2) = pi.",
+          resolved: false,
+          createdAt: 1796784000008
+        }
+      ];
 
       const DEFAULT_CHM_TIMER = {
         activeBlockId: null,
@@ -4000,6 +4256,25 @@
       }
 
       /* MA 261 Practice Finals & Error Audit */
+      function computeFinalMetrics(rec) {
+        const totalQ = Math.max(1, Math.min(50, Number(rec?.totalQ) || 20));
+        const scoreRaw = rec?.score;
+        const scoreNum = (scoreRaw === "" || scoreRaw === undefined || scoreRaw === null)
+          ? null
+          : Math.max(0, Math.min(totalQ, Number(scoreRaw)));
+        const validScore = scoreNum !== null && !Number.isNaN(scoreNum);
+        const pct = validScore ? Math.round((scoreNum / totalQ) * 100) : null;
+        const pts200 = validScore ? Math.round((scoreNum / totalQ) * 200) : null;
+        const attRaw = rec?.attempted;
+        const attNum = (attRaw === "" || attRaw === undefined || attRaw === null)
+          ? null
+          : Math.max(0, Math.min(totalQ, Number(attRaw)));
+        const attPct = (validScore && attNum !== null && !Number.isNaN(attNum) && attNum > 0)
+          ? ((scoreNum / attNum) * 100).toFixed(1)
+          : null;
+        return { totalQ, scoreNum: validScore ? scoreNum : null, pct, pts200, attNum, attPct };
+      }
+
       function renderTracker() {
         const finalsGrid = document.getElementById("finalsGrid");
         const targets = { "1": 120, "2": 120, "3": 120, "4": 90 };
@@ -4010,43 +4285,57 @@
           "4": "Practice Final #4 — Speed Run (Day 8)"
         };
 
-        let loggedCount = 0, sumPct = 0, bestScore = -1;
+        let loggedCount = 0, sumPct = 0, bestPct = -1, bestLabel = "-- / 20";
         finalsGrid.innerHTML = ["1", "2", "3", "4"].map((num) => {
-          const rec = state.finals[num] || { score: "", minutes: "", note: "" };
-          const scoreNum = rec.score === "" ? null : Math.max(0, Math.min(25, Number(rec.score)));
-          const pct = scoreNum !== null && !Number.isNaN(scoreNum) ? Math.round((scoreNum / 25) * 100) : null;
-          if (pct !== null) {
+          const rec = { totalQ: "20", attempted: "", score: "", minutes: "", note: "", ...(state.finals[num] || {}) };
+          const m = computeFinalMetrics(rec);
+          if (m.pct !== null) {
             loggedCount++;
-            sumPct += pct;
-            if (scoreNum > bestScore) bestScore = scoreNum;
+            sumPct += m.pct;
+            if (m.pct > bestPct) {
+              bestPct = m.pct;
+              bestLabel = `${m.scoreNum}/${m.totalQ} (${m.pts200}/200)`;
+            }
           }
-          const badgeClass = pct === null ? "badge-gold" : (pct >= 80 ? "badge-emerald" : (pct >= 64 ? "badge-sky" : "badge-rose"));
-          const badgeText = pct === null ? "Not logged" : `${pct}% (${scoreNum}/25)`;
+          const badgeClass = m.pct === null ? "badge-gold" : (m.pct >= 80 ? "badge-emerald" : (m.pct >= 64 ? "badge-sky" : "badge-rose"));
+          const badgeText = m.pct === null ? "Not logged" : `${m.scoreNum}/${m.totalQ} (${m.pts200}/200 • ${m.pct}%)`;
+          const attBadgeHtml = m.attPct !== null
+            ? `<div class="att-badge-wrap" style="margin-bottom:8px;"><span class="badge badge-sky">Attempted Accuracy: ${m.scoreNum}/${m.attNum} = ${m.attPct}%</span></div>`
+            : `<div class="att-badge-wrap" style="margin-bottom:0;"></div>`;
           return `
             <div class="final-card">
               <div class="final-card-head">
                 <h3>${labels[num]}</h3>
-                <span class="badge ${badgeClass}">${badgeText}</span>
+                <span class="badge ${badgeClass}" data-final-badge="${num}">${badgeText}</span>
               </div>
-              <div class="final-inputs">
+              ${attBadgeHtml}
+              <div class="final-inputs-3">
                 <div>
-                  <label for="fscore-${num}">Score (out of 25)</label>
-                  <input id="fscore-${num}" class="form-input" type="number" min="0" max="25" step="1" placeholder="0–25" value="${rec.score}" data-final-field="score" data-final-id="${num}" />
+                  <label for="fscore-${num}">Correct</label>
+                  <input id="fscore-${num}" class="form-input" type="number" min="0" max="${m.totalQ}" step="1" placeholder="0–${m.totalQ}" value="${rec.score}" data-final-field="score" data-final-id="${num}" />
                 </div>
                 <div>
-                  <label for="fmin-${num}">Time (Target ${targets[num]}m)</label>
+                  <label for="ftotal-${num}">Total Qs</label>
+                  <input id="ftotal-${num}" class="form-input" type="number" min="1" max="50" step="1" placeholder="20" value="${rec.totalQ}" data-final-field="totalQ" data-final-id="${num}" />
+                </div>
+                <div>
+                  <label for="fatt-${num}">Attempted</label>
+                  <input id="fatt-${num}" class="form-input" type="number" min="0" max="${m.totalQ}" step="1" placeholder="opt" value="${rec.attempted || ""}" data-final-field="attempted" data-final-id="${num}" />
+                </div>
+                <div>
+                  <label for="fmin-${num}">Time (${targets[num]}m)</label>
                   <input id="fmin-${num}" class="form-input" type="number" min="1" max="240" step="1" placeholder="${targets[num]}m" value="${rec.minutes}" data-final-field="minutes" data-final-id="${num}" />
                 </div>
               </div>
               <input class="form-input" type="text" placeholder="Exam term / notes (e.g., Fall 2024)" value="${escapeHtml(rec.note || "")}" data-final-field="note" data-final-id="${num}" style="font-size:0.81rem;" />
-              <div class="final-pct-bar"><div class="final-pct-fill" style="width:${pct ?? 0}%"></div></div>
+              <div class="final-pct-bar"><div class="final-pct-fill" style="width:${m.pct ?? 0}%"></div></div>
             </div>
           `;
         }).join("");
 
         document.getElementById("kpiLogged").textContent = `${loggedCount} / 4`;
         document.getElementById("kpiAvg").textContent = loggedCount ? `${Math.round(sumPct / loggedCount)}%` : "--%";
-        document.getElementById("kpiBest").textContent = bestScore >= 0 ? `${bestScore} / 25` : "-- / 25";
+        document.getElementById("kpiBest").textContent = bestLabel;
 
         const counts = {};
         ERROR_CATEGORIES.forEach((c) => { counts[c] = 0; });
@@ -4548,12 +4837,20 @@
           if (!inp) return;
           const fid = inp.getAttribute("data-final-id");
           const field = inp.getAttribute("data-final-field");
-          if (!state.finals[fid]) state.finals[fid] = { score: "", minutes: "", note: "" };
+          if (!state.finals[fid]) state.finals[fid] = { score: "", totalQ: "20", attempted: "", minutes: "", note: "" };
           let val = inp.value;
-          if (field === "score" && val !== "") {
+          const currentTotalQ = Math.max(1, Math.min(50, Number(field === "totalQ" ? val : state.finals[fid].totalQ) || 20));
+          if (field === "totalQ" && val !== "") {
             const num = Number(val);
             if (!Number.isNaN(num)) {
-              if (num > 25) val = "25";
+              if (num > 50) val = "50";
+              if (num < 1) val = "1";
+            }
+          }
+          if ((field === "score" || field === "attempted") && val !== "") {
+            const num = Number(val);
+            if (!Number.isNaN(num)) {
+              if (num > currentTotalQ) val = String(currentTotalQ);
               if (num < 0) val = "0";
             }
           }
@@ -4561,30 +4858,268 @@
           saveState();
 
           const card = inp.closest(".final-card");
-          const scoreRaw = state.finals[fid].score;
-          const scoreNum = scoreRaw === "" ? null : Math.max(0, Math.min(25, Number(scoreRaw)));
-          const pct = scoreNum !== null && !Number.isNaN(scoreNum) ? Math.round((scoreNum / 25) * 100) : null;
-          const badge = card.querySelector(".badge");
-          badge.className = `badge ${pct === null ? "badge-gold" : (pct >= 80 ? "badge-emerald" : (pct >= 64 ? "badge-sky" : "badge-rose"))}`;
-          badge.textContent = pct === null ? "Not logged" : `${pct}% (${scoreNum}/25)`;
-          card.querySelector(".final-pct-fill").style.width = `${pct ?? 0}%`;
+          const m = computeFinalMetrics(state.finals[fid]);
+          const scoreInput = card.querySelector(`[data-final-field="score"]`);
+          const attInput = card.querySelector(`[data-final-field="attempted"]`);
+          if (scoreInput) {
+            scoreInput.max = String(m.totalQ);
+            scoreInput.placeholder = `0–${m.totalQ}`;
+          }
+          if (attInput) attInput.max = String(m.totalQ);
 
-          let loggedCount = 0, sumPct = 0, bestScore = -1;
+          const badge = card.querySelector(`[data-final-badge="${fid}"]`);
+          if (badge) {
+            badge.className = `badge ${m.pct === null ? "badge-gold" : (m.pct >= 80 ? "badge-emerald" : (m.pct >= 64 ? "badge-sky" : "badge-rose"))}`;
+            badge.textContent = m.pct === null ? "Not logged" : `${m.scoreNum}/${m.totalQ} (${m.pts200}/200 • ${m.pct}%)`;
+          }
+          const attWrap = card.querySelector(".att-badge-wrap");
+          if (attWrap) {
+            attWrap.style.marginBottom = m.attPct !== null ? "8px" : "0";
+            attWrap.innerHTML = m.attPct !== null
+              ? `<span class="badge badge-sky">Attempted Accuracy: ${m.scoreNum}/${m.attNum} = ${m.attPct}%</span>`
+              : "";
+          }
+          card.querySelector(".final-pct-fill").style.width = `${m.pct ?? 0}%`;
+
+          let loggedCount = 0, sumPct = 0, bestPct = -1, bestLabel = "-- / 20";
           for (const k of ["1", "2", "3", "4"]) {
-            const sr = state.finals[k]?.score;
-            if (sr !== "" && sr !== undefined) {
-              const sn = Math.max(0, Math.min(25, Number(sr)));
-              if (!Number.isNaN(sn)) {
-                loggedCount++;
-                sumPct += Math.round((sn / 25) * 100);
-                if (sn > bestScore) bestScore = sn;
+            const km = computeFinalMetrics(state.finals[k]);
+            if (km.pct !== null) {
+              loggedCount++;
+              sumPct += km.pct;
+              if (km.pct > bestPct) {
+                bestPct = km.pct;
+                bestLabel = `${km.scoreNum}/${km.totalQ} (${km.pts200}/200)`;
               }
             }
           }
           document.getElementById("kpiLogged").textContent = `${loggedCount} / 4`;
           document.getElementById("kpiAvg").textContent = loggedCount ? `${Math.round(sumPct / loggedCount)}%` : "--%";
-          document.getElementById("kpiBest").textContent = bestScore >= 0 ? `${bestScore} / 25` : "-- / 25";
+          document.getElementById("kpiBest").textContent = bestLabel;
           updateOverallProgress();
+        });
+
+        /* Quick Scantron Grader Logic */
+        let scantronTotalQ = 20;
+        let scantronAnswers = Array(20).fill("BLANK");
+        let scantronActiveIdx = 0;
+
+        function parseScantronKey(raw, totalQ) {
+          const letters = String(raw || "").toUpperCase().replace(/[^A-E]/g, "").split("");
+          return letters.slice(0, totalQ);
+        }
+
+        function resizeScantronAnswers(newTotal) {
+          const n = Math.max(1, Math.min(50, Number(newTotal) || 20));
+          const next = Array(n).fill("BLANK");
+          for (let i = 0; i < Math.min(n, scantronAnswers.length); i++) {
+            next[i] = scantronAnswers[i];
+          }
+          scantronTotalQ = n;
+          scantronAnswers = next;
+          if (scantronActiveIdx >= n) scantronActiveIdx = n - 1;
+        }
+
+        function updateScantronPreview() {
+          const key = parseScantronKey(document.getElementById("scantronKeyInput").value, scantronTotalQ);
+          const statusEl = document.getElementById("scantronKeyStatus");
+          statusEl.textContent = `${key.length} / ${scantronTotalQ} key loaded${key.length === scantronTotalQ ? " ✓" : ""}`;
+          statusEl.className = `badge ${key.length === scantronTotalQ ? "badge-emerald" : "badge-gold"}`;
+
+          const summaryEl = document.getElementById("scantronScoreSummary");
+          if (key.length < scantronTotalQ) {
+            const blanks = scantronAnswers.filter((a) => a === "BLANK").length;
+            summaryEl.innerHTML = `<strong>Bubbled:</strong> ${scantronTotalQ - blanks}/${scantronTotalQ} attempted (${blanks} blank) — enter all ${scantronTotalQ} key letters to grade`;
+            return;
+          }
+          let correct = 0, attempted = 0, blanks = 0, missed = 0;
+          for (let i = 0; i < scantronTotalQ; i++) {
+            const ans = scantronAnswers[i];
+            if (ans === "BLANK") {
+              blanks++;
+            } else {
+              attempted++;
+              if (ans === key[i]) correct++;
+              else missed++;
+            }
+          }
+          const pct = Math.round((correct / scantronTotalQ) * 100);
+          const pts200 = Math.round((correct / scantronTotalQ) * 200);
+          const attPct = attempted > 0 ? ((correct / attempted) * 100).toFixed(1) : "0.0";
+          summaryEl.innerHTML = `<strong>Live Score:</strong> ${correct}/${scantronTotalQ} (${pts200}/200 pts • ${pct}%) &nbsp;|&nbsp; <strong>Attempted:</strong> ${correct}/${attempted} (${attPct}%) &nbsp;|&nbsp; <strong>Missed:</strong> ${missed}, <strong>Blank:</strong> ${blanks}`;
+        }
+
+        function renderScantronGrid() {
+          const grid = document.getElementById("scantronGrid");
+          const choices = ["A", "B", "C", "D", "E", "BLANK"];
+          grid.innerHTML = scantronAnswers.map((ans, idx) => `
+            <div class="scantron-row ${idx === scantronActiveIdx ? "active-q" : ""}" data-sq-row="${idx}">
+              <span class="scantron-qnum">Q${idx + 1}</span>
+              <div class="scantron-bubbles">
+                ${choices.map((ch) => `
+                  <button type="button" class="bubble-btn ${ch === "BLANK" ? "blank-btn" : ""} ${ans === ch ? "selected" : ""}" data-sq-idx="${idx}" data-sq-val="${ch}">
+                    ${ch === "BLANK" ? "Blank" : ch}
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+          `).join("");
+          updateScantronPreview();
+        }
+
+        function openScantronModal() {
+          const examNum = document.getElementById("scantronExamSel").value;
+          const existing = state.finals[examNum] || {};
+          const defaultMin = examNum === "4" ? "90" : "120";
+          document.getElementById("scantronMinutes").value = existing.minutes || defaultMin;
+          document.getElementById("scantronTotalQ").value = existing.totalQ || "20";
+          resizeScantronAnswers(Number(existing.totalQ) || 20);
+          scantronActiveIdx = 0;
+          document.getElementById("scantronError").classList.remove("visible");
+          renderScantronGrid();
+          document.getElementById("scantronModal").classList.add("open");
+        }
+
+        function closeScantronModal() {
+          document.getElementById("scantronModal").classList.remove("open");
+        }
+
+        document.getElementById("openScantronBtn").addEventListener("click", openScantronModal);
+        document.getElementById("scantronCloseXBtn").addEventListener("click", closeScantronModal);
+        document.getElementById("scantronCloseBtn").addEventListener("click", closeScantronModal);
+        document.getElementById("scantronModal").addEventListener("click", (e) => {
+          if (e.target.id === "scantronModal") closeScantronModal();
+        });
+        document.getElementById("scantronExamSel").addEventListener("change", () => {
+          const examNum = document.getElementById("scantronExamSel").value;
+          const existing = state.finals[examNum] || {};
+          document.getElementById("scantronMinutes").value = existing.minutes || (examNum === "4" ? "90" : "120");
+          const tq = Number(existing.totalQ) || 20;
+          document.getElementById("scantronTotalQ").value = String(tq);
+          resizeScantronAnswers(tq);
+          renderScantronGrid();
+        });
+        document.getElementById("scantronTotalQ").addEventListener("input", (e) => {
+          const n = Math.max(1, Math.min(50, Number(e.target.value) || 20));
+          resizeScantronAnswers(n);
+          renderScantronGrid();
+        });
+        document.getElementById("scantronKeyInput").addEventListener("input", updateScantronPreview);
+        document.getElementById("scantronClearBtn").addEventListener("click", () => {
+          scantronAnswers = Array(scantronTotalQ).fill("BLANK");
+          scantronActiveIdx = 0;
+          renderScantronGrid();
+        });
+        document.getElementById("scantronGrid").addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-sq-idx]");
+          if (btn) {
+            const idx = Number(btn.getAttribute("data-sq-idx"));
+            const val = btn.getAttribute("data-sq-val");
+            scantronAnswers[idx] = val;
+            scantronActiveIdx = Math.min(scantronTotalQ - 1, idx + 1);
+            renderScantronGrid();
+            return;
+          }
+          const row = e.target.closest("[data-sq-row]");
+          if (row) {
+            scantronActiveIdx = Number(row.getAttribute("data-sq-row"));
+            renderScantronGrid();
+          }
+        });
+        document.addEventListener("keydown", (e) => {
+          const modal = document.getElementById("scantronModal");
+          if (!modal || !modal.classList.contains("open")) return;
+          if (e.key === "Escape") { closeScantronModal(); return; }
+          const tag = (e.target && e.target.tagName || "").toUpperCase();
+          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+          const k = e.key.toUpperCase();
+          if (["A", "B", "C", "D", "E"].includes(k)) {
+            e.preventDefault();
+            scantronAnswers[scantronActiveIdx] = k;
+            scantronActiveIdx = Math.min(scantronTotalQ - 1, scantronActiveIdx + 1);
+            renderScantronGrid();
+          } else if (k === "X") {
+            e.preventDefault();
+            scantronAnswers[scantronActiveIdx] = "BLANK";
+            scantronActiveIdx = Math.min(scantronTotalQ - 1, scantronActiveIdx + 1);
+            renderScantronGrid();
+          } else if (e.key === "Backspace") {
+            e.preventDefault();
+            scantronActiveIdx = Math.max(0, scantronActiveIdx - 1);
+            renderScantronGrid();
+          }
+        });
+        document.getElementById("scantronSaveBtn").addEventListener("click", () => {
+          const errEl = document.getElementById("scantronError");
+          errEl.classList.remove("visible");
+          const key = parseScantronKey(document.getElementById("scantronKeyInput").value, scantronTotalQ);
+          if (key.length < scantronTotalQ) {
+            errEl.textContent = `Please enter all ${scantronTotalQ} answer key letters (A–E). Currently have ${key.length}.`;
+            errEl.classList.add("visible");
+            return;
+          }
+          const examNum = document.getElementById("scantronExamSel").value;
+          const examLabel = `Practice Final #${examNum}`;
+          const mins = document.getElementById("scantronMinutes").value.trim() || (examNum === "4" ? "90" : "120");
+          const term = document.getElementById("scantronTerm").value.trim();
+
+          let correct = 0, attempted = 0, blanks = 0, loggedNew = 0;
+          const toAppend = [];
+          for (let i = 0; i < scantronTotalQ; i++) {
+            const ans = scantronAnswers[i];
+            const k = key[i];
+            if (ans === "BLANK") {
+              blanks++;
+              toAppend.push({
+                id: `scantron-f${examNum}-q${i + 1}-${Date.now()}-${i}`,
+                exam: examLabel,
+                problem: `Q${i + 1} — Blank (Key: ${k})`,
+                category: "Formula Recall",
+                note: `Left blank on ${examLabel}${term ? ` (${term})` : ""}. Correct answer: ${k}. Re-solve cleanly and record the recipe.`,
+                resolved: false,
+                createdAt: Date.now() + i
+              });
+            } else {
+              attempted++;
+              if (ans === k) {
+                correct++;
+              } else {
+                toAppend.push({
+                  id: `scantron-f${examNum}-q${i + 1}-${Date.now()}-${i}`,
+                  exam: examLabel,
+                  problem: `Q${i + 1} — Missed: ${ans} vs ${k}`,
+                  category: "Algebra / Trig Slip",
+                  note: `Bubbled ${ans} instead of ${k} on ${examLabel}${term ? ` (${term})` : ""}. Audit error type and re-solve from scratch.`,
+                  resolved: false,
+                  createdAt: Date.now() + i
+                });
+              }
+            }
+          }
+
+          const attPct = attempted > 0 ? ((correct / attempted) * 100).toFixed(1) : "0.0";
+          const noteSummary = `${term ? `${term} — ` : ""}${correct}/${attempted} attempted (${attPct}%), ${blanks} blank`;
+          state.finals[examNum] = {
+            score: String(correct),
+            totalQ: String(scantronTotalQ),
+            attempted: String(attempted),
+            minutes: mins,
+            note: noteSummary
+          };
+
+          const existingSet = new Set(state.errors.map((x) => `${x.exam}|${x.problem}`));
+          for (const item of toAppend.reverse()) {
+            const sig = `${item.exam}|${item.problem}`;
+            if (!existingSet.has(sig)) {
+              state.errors.unshift(item);
+              loggedNew++;
+            }
+          }
+
+          saveState();
+          renderTracker();
+          closeScantronModal();
+          showToast(`Saved ${examLabel}: ${correct}/${scantronTotalQ} (${Math.round((correct / scantronTotalQ) * 200)}/200) & logged ${loggedNew} blanks/misses!`);
         });
 
         document.getElementById("errorForm").addEventListener("submit", (e) => {
@@ -4713,6 +5248,26 @@
             chmCompleted["chm-d1-b1"] = true;
             saveChmCompleted();
             localStorage.setItem("day1_auto_completed_v1", "1");
+          }
+          if (!localStorage.getItem("f24_diagnostic_seeded_v1")) {
+            if (!state.finals["1"] || state.finals["1"].score === "" || state.finals["1"].score === undefined) {
+              state.finals["1"] = {
+                score: "12",
+                totalQ: "20",
+                attempted: "14",
+                minutes: "120",
+                note: "Fall 2024 (V01) — 12/14 attempted (85.7%), 6 blank recipes"
+              };
+            }
+            const existingIds = new Set(state.errors.map((e) => e.id));
+            const existingProblems = new Set(state.errors.map((e) => e.problem));
+            for (const item of SEED_F24_ERRORS) {
+              if (!existingIds.has(item.id) && !existingProblems.has(item.problem)) {
+                state.errors.push({ ...item });
+              }
+            }
+            saveState();
+            localStorage.setItem("f24_diagnostic_seeded_v1", "1");
           }
         } catch (e) {
           // Ignore storage errors
