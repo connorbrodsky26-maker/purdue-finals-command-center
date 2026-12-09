@@ -2660,7 +2660,7 @@
         activeTab: "roadmap",
         selectedDay: "all",
         playbookCollapsed: false,
-        completedBlocks: {},
+        completedBlocks: { "d1-b1": true, "d1-b2": true, "d1-b3": true },
         timer: {
           activeBlockId: null,
           remainingSeconds: 0,
@@ -2703,7 +2703,7 @@
       };
 
       let state = loadMaState();
-      let chmCompleted = loadJsonKey(CHM_KEYS.completed, {});
+      let chmCompleted = loadJsonKey(CHM_KEYS.completed, { "chm-d1-b1": true });
       let chmTimer = loadChmTimer();
       let chmFinal = { ...DEFAULT_CHM_FINAL, ...loadJsonKey(CHM_KEYS.final, {}) };
       let chmErrors = loadJsonArray(CHM_KEYS.errors);
@@ -2770,11 +2770,24 @@
         return `${dateISO}T23:59:00${sign}${offH}:${offM}`;
       }
 
+      function makeTaskMatchKey(title, course, dueAtOrDateISO) {
+        let dateKey = "";
+        if (typeof dueAtOrDateISO === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dueAtOrDateISO)) {
+          dateKey = dueAtOrDateISO;
+        } else if (dueAtOrDateISO) {
+          const dt = new Date(dueAtOrDateISO);
+          if (!Number.isNaN(dt.getTime())) {
+            dateKey = dt.toLocaleDateString("en-CA");
+          }
+        }
+        return `${String(title || "").trim().toLowerCase()}|${String(course || "").trim().toUpperCase()}|${dateKey}`;
+      }
+
       function mapBlockToFocusDeckRow(entry, userId) {
         const isFinal = TIMED_PRACTICE_FINAL_IDS.has(entry.block.id);
         return {
           user_id: userId,
-          source_id: entry.sourceId,
+          source_id: null,
           title: entry.block.title,
           course: entry.course === "ma261" ? "MA 26100" : "CHM 11510",
           due_at: makeLocalDueAtISO(entry.day.dateISO),
@@ -2837,14 +2850,20 @@
         try {
           const { data, error } = await fdClient
             .from("tasks")
-            .select("source_id")
-            .eq("user_id", fdSession.user.id)
-            .like("source_id", "finals-%");
+            .select("title, course, due_at")
+            .eq("user_id", fdSession.user.id);
           if (error) return;
+          const existingKeys = new Set(
+            (data || []).map((row) => makeTaskMatchKey(row.title, row.course, row.due_at))
+          );
           const verified = {};
-          (data || []).forEach((row) => {
-            if (row && row.source_id) verified[row.source_id] = true;
-          });
+          for (const entry of getAllOrderedEntries()) {
+            const courseCode = entry.course === "ma261" ? "MA 26100" : "CHM 11510";
+            const k = makeTaskMatchKey(entry.block.title, courseCode, entry.day.dateISO);
+            if (existingKeys.has(k)) {
+              verified[entry.sourceId] = true;
+            }
+          }
           fdSyncedIds = verified;
           saveFdSyncedIds();
           renderCombined();
@@ -2890,16 +2909,38 @@
         }
         try {
           const userId = fdSession.user.id;
-          const mappedRows = entries.map((entry) => mapBlockToFocusDeckRow(entry, userId));
-          const { data, error } = await fdClient
+          const { data: existingRows, error: fetchErr } = await fdClient
             .from("tasks")
-            .upsert(mappedRows, { onConflict: "user_id,source_id", ignoreDuplicates: true })
-            .select("source_id");
-          if (error) throw error;
+            .select("title, course, due_at")
+            .eq("user_id", userId);
+          if (fetchErr) throw fetchErr;
 
-          const addedCount = Array.isArray(data) ? data.length : 0;
-          const skippedCount = Math.max(0, mappedRows.length - addedCount);
-          mappedRows.forEach((r) => { fdSyncedIds[r.source_id] = true; });
+          const existingKeys = new Set(
+            (existingRows || []).map((row) => makeTaskMatchKey(row.title, row.course, row.due_at))
+          );
+
+          const toInsert = [];
+          for (const entry of entries) {
+            const row = mapBlockToFocusDeckRow(entry, userId);
+            const k = makeTaskMatchKey(row.title, row.course, entry.day.dateISO);
+            if (!existingKeys.has(k)) {
+              existingKeys.add(k);
+              toInsert.push(row);
+            }
+          }
+
+          let addedCount = 0;
+          if (toInsert.length > 0) {
+            const { data: inserted, error: insErr } = await fdClient
+              .from("tasks")
+              .insert(toInsert)
+              .select("id");
+            if (insErr) throw insErr;
+            addedCount = Array.isArray(inserted) ? inserted.length : toInsert.length;
+          }
+
+          const skippedCount = Math.max(0, entries.length - addedCount);
+          entries.forEach((e) => { fdSyncedIds[e.sourceId] = true; });
           saveFdSyncedIds();
           await verifySyncedBlocksFromSupabase();
           renderCombined();
@@ -4663,6 +4704,19 @@
 
       /* Init */
       function init() {
+        try {
+          if (!localStorage.getItem("day1_auto_completed_v1")) {
+            state.completedBlocks["d1-b1"] = true;
+            state.completedBlocks["d1-b2"] = true;
+            state.completedBlocks["d1-b3"] = true;
+            saveState();
+            chmCompleted["chm-d1-b1"] = true;
+            saveChmCompleted();
+            localStorage.setItem("day1_auto_completed_v1", "1");
+          }
+        } catch (e) {
+          // Ignore storage errors
+        }
         applyTheme();
         applyPlaybookState();
         applyChmPlaybookState();
